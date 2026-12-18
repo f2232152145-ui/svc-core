@@ -12,11 +12,13 @@ RUN apk add --no-cache curl unzip ca-certificates && \
     rm -f /tmp/core.zip
 
 FROM alpine:3.20
-RUN apk add --no-cache gettext ca-certificates
+RUN apk add --no-cache gettext ca-certificates nginx && \
+    rm -f /etc/nginx/http.d/default.conf
 COPY --from=fetch /out/core /usr/local/bin/core
 COPY --from=fetch /out/geoip.dat /usr/local/bin/geoip.dat
 COPY --from=fetch /out/geosite.dat /usr/local/bin/geosite.dat
 COPY config.template.json /usr/local/etc/node/config.template.json
+COPY nginx.template.conf /etc/nginx/http.d/node.template.conf
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

@@ -9,6 +9,8 @@
 - 原模板 `unzip` 出来的可执行文件叫 `xray`，但 Dockerfile 找 `/out/core` —— 已加 `mv /out/xray /out/core`；
 - Alpine 固定到 3.20；`envsubst` 只替换 `UUID`/`WSPATH`/`PORT`，避免误伤模板；
 - 附带纯 Python 验活脚本（手机没有 curl 也能跑）和客户端链接生成脚本。
+- 加了 nginx 前置：`/` 返回 200（满足 PaaS 健康检查），`${WSPATH}`（默认 `/api`）反代到
+  127.0.0.1:9000 的代理核心并透传 WebSocket；公网只暴露 `${PORT}`（默认 8080）一个端口。
 - 说明：核心 v26.11.9 启动时会对 WebSocket 传输打一条 deprecated 警告（仍可用），
   PaaS 单端口/HTTP 入口场景下 WS 仍是最省事的组合。
 
@@ -19,6 +21,7 @@
 | `Dockerfile` | 两阶段构建：拉核心官方二进制 → 最小运行时镜像 |
 | `config.template.json` | 节点配置模板（VLESS + WebSocket 单入站） |
 | `entrypoint.sh` | 用环境变量渲染配置并启动核心 |
+| `nginx.template.conf` | 前置 HTTP：`/` 健康检查 200，`${WSPATH}` 反代核心并透传 WebSocket |
 | `tools/verify.py` | 验活：经本地代理 3 次 generate_204 + 出口国家核对 |
 | `tools/make_client.py` | 生成 `vless://` 链接或 Clash/Mihomo 节点片段 |
 
@@ -53,6 +56,12 @@
    python3 tools/verify.py --proxy socks5://127.0.0.1:7890 --expected <平台所在国家代码>
    ```
    3/3 返回 204 且出口国家匹配才叫 `RESULT: ALIVE`。
+
+## 端口
+
+- 公网端口：平台注入的 `PORT`（默认 `8080`），由 nginx 监听；
+- 内部端口：`127.0.0.1:9000`，只给代理核心用，不对外；
+- 健康检查路径：`/`（返回 `200 ok`）。
 
 ## 注意事项
 
